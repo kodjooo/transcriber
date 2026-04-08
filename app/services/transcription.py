@@ -2,6 +2,7 @@ import logging
 import shutil
 from pathlib import Path
 
+import httpx
 from openai import OpenAI
 from openai import BadRequestError, RateLimitError
 
@@ -18,7 +19,7 @@ class TranscriptionService:
     def __init__(self, settings: Settings, job_store: JobStore) -> None:
         self.settings = settings
         self.job_store = job_store
-        self.client = OpenAI(api_key=settings.openai_api_key)
+        self.client = self._build_openai_client()
 
     def transcribe_job(self, job_id: str) -> None:
         record = self.job_store.get(job_id)
@@ -92,3 +93,36 @@ class TranscriptionService:
     def _cleanup_chunk_dir(self, chunk_dir: Path) -> None:
         if chunk_dir.exists():
             shutil.rmtree(chunk_dir, ignore_errors=True)
+
+    def _build_openai_client(self) -> OpenAI:
+        if not self.settings.openai_proxy_url:
+            return OpenAI(api_key=self.settings.openai_api_key)
+
+        proxy_url = self._build_proxy_url()
+        transport = httpx.HTTPTransport(proxy=proxy_url)
+        http_client = httpx.Client(transport=transport, timeout=300.0)
+        logger.info("Клиент OpenAI настроен для работы через прокси")
+        return OpenAI(
+            api_key=self.settings.openai_api_key,
+            http_client=http_client,
+        )
+
+    def _build_proxy_url(self) -> str:
+        proxy_url = self.settings.openai_proxy_url
+        if not proxy_url:
+            raise ValueError("Прокси URL не задан.")
+
+        username = self.settings.openai_proxy_username
+        password = self.settings.openai_proxy_password
+        if not username:
+            return proxy_url
+
+        scheme, separator, rest = proxy_url.partition("://")
+        if not separator:
+            return proxy_url
+
+        credentials = username
+        if password:
+            credentials = f"{credentials}:{password}"
+
+        return f"{scheme}://{credentials}@{rest}"

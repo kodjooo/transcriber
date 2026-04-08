@@ -10,6 +10,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 class Settings(BaseSettings):
     openai_api_key: str = Field(alias="OPENAI_API_KEY")
+    openai_proxy_url: str | None = Field(default=None, alias="OPENAI_PROXY_URL")
+    openai_proxy_username: str | None = Field(default=None, alias="OPENAI_PROXY_USERNAME")
+    openai_proxy_password: str | None = Field(default=None, alias="OPENAI_PROXY_PASSWORD")
     max_file_size_mb: int = Field(default=25, alias="MAX_FILE_SIZE_MB")
     upload_dir: str = Field(default="uploads", alias="UPLOAD_DIR")
     result_dir: str = Field(default="results", alias="RESULT_DIR")
