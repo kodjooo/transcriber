@@ -4,7 +4,7 @@ from app.services.transcription import TranscriptionService
 
 
 def build_settings() -> Settings:
-    return Settings(
+    settings = Settings(
         OPENAI_API_KEY="test-key",
         MAX_FILE_SIZE_MB=25,
         UPLOAD_DIR="uploads",
@@ -13,11 +13,17 @@ def build_settings() -> Settings:
         FILE_TTL_HOURS=24,
         TRANSCRIPTION_CHUNK_MINUTES=20,
     )
+    settings.openai_proxy_url = None
+    settings.openai_proxy_username = None
+    settings.openai_proxy_password = None
+    return settings
 
 
 def test_build_proxy_url_without_credentials(tmp_path):
     settings = build_settings()
     settings.openai_proxy_url = "http://proxy.example.com:8080"
+    settings.openai_proxy_username = None
+    settings.openai_proxy_password = None
     job_store = JobStore(tmp_path / "jobs")
     service = TranscriptionService(settings=settings, job_store=job_store)
 

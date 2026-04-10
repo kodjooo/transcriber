@@ -1,21 +1,22 @@
 # Transcriber
 
-Веб-сервис на FastAPI для загрузки аудиофайлов, транскрибации через OpenAI (`gpt-4o-transcribe`) и скачивания результата в формате `.txt`.
+Веб-сервис на FastAPI для загрузки аудиофайлов, транскрибации через OpenAI `gpt-4o-transcribe` и скачивания результата в формате `.txt`.
 
 ## Что умеет сервис
 
-- загрузка аудиофайлов форматов `mp3`, `mp4`, `mpeg`, `mpga`, `m4a`, `wav`, `webm`;
-- запуск транскрибации без перезагрузки страницы;
-- автоматическое разбиение длинных аудиофайлов на чанки по 20 минут с последовательной обработкой;
-- polling статуса обработки;
-- скачивание готового `.txt` файла в UTF-8.
+- загружает `mp3`, `mp4`, `mpeg`, `mpga`, `m4a`, `wav`, `webm`;
+- использует только старшую модель `gpt-4o-transcribe`;
+- автоматически режет длинные аудиофайлы на чанки по 20 минут;
+- последовательно отправляет чанки в OpenAI;
+- поддерживает прокси для запросов к OpenAI;
+- отдает готовый `.txt` без перезагрузки страницы.
 
 ## Запуск только через Docker Desktop
 
 1. Убедитесь, что Docker Desktop запущен.
 2. Заполните `.env` на основе `.env.example`.
 3. Укажите реальный `OPENAI_API_KEY`.
-4. Выполните команду:
+4. Выполните:
 
 ```bash
 docker compose up --build
@@ -32,27 +33,27 @@ docker compose run --rm app pytest
 ## Переменные окружения
 
 - `OPENAI_API_KEY` — ключ API OpenAI.
-- `OPENAI_PROXY_URL` — URL прокси для запросов в OpenAI.
+- `OPENAI_PROXY_URL` — URL прокси для запросов к OpenAI.
 - `OPENAI_PROXY_USERNAME` — логин прокси, если требуется.
 - `OPENAI_PROXY_PASSWORD` — пароль прокси, если требуется.
 - `MAX_FILE_SIZE_MB` — максимальный размер файла в мегабайтах.
 - `UPLOAD_DIR` — каталог хранения исходных файлов.
 - `RESULT_DIR` — каталог хранения результатов.
-- `WHISPER_MODEL` — модель транскрибации, по умолчанию используется `gpt-4o-transcribe`.
-- `FILE_TTL_HOURS` — срок хранения временных файлов до автоматической очистки.
-- `TRANSCRIPTION_CHUNK_MINUTES` — длина одного чанка длинного аудио при последовательной транскрибации.
+- `WHISPER_MODEL` — модель транскрибации, используется `gpt-4o-transcribe`.
+- `FILE_TTL_HOURS` — срок хранения временных файлов.
+- `TRANSCRIPTION_CHUNK_MINUTES` — длина одного чанка длинного аудио.
 
 ## Развертывание на удаленном сервере
 
 ### 1. Подготовка сервера
 
-Нужен Linux-сервер с публичным IP-адресом. Установите:
+Нужен Linux-сервер с публичным IP. Установите:
 
 - `Docker Engine`
 - `Docker Compose Plugin`
 - `git`
 
-Проверьте, что все доступно:
+Проверьте:
 
 ```bash
 docker --version
@@ -69,13 +70,11 @@ cd transcriber
 
 ### 3. Подготовка `.env`
 
-Создайте файл `.env` из шаблона:
-
 ```bash
 cp .env.example .env
 ```
 
-Заполните в `.env` как минимум:
+Минимальный пример:
 
 ```env
 OPENAI_API_KEY=ваш_реальный_ключ_openai
@@ -90,7 +89,7 @@ FILE_TTL_HOURS=24
 TRANSCRIPTION_CHUNK_MINUTES=20
 ```
 
-Если OpenAI должен вызываться через прокси, заполните:
+Если OpenAI должен вызываться через прокси:
 
 ```env
 OPENAI_PROXY_URL=http://proxy.example.com:8080
@@ -100,13 +99,11 @@ OPENAI_PROXY_PASSWORD=my_proxy_password
 
 ### 4. Запуск приложения
 
-В корне проекта выполните:
-
 ```bash
 docker compose up --build -d
 ```
 
-Проверьте, что контейнер поднялся:
+Проверьте:
 
 ```bash
 docker compose ps
@@ -121,15 +118,11 @@ curl http://127.0.0.1:8000/health
 
 ### 5. Как открыть порт `8000`
 
-Если хотите заходить в приложение напрямую по IP сервера, нужно открыть входящий TCP-порт `8000`.
+Чтобы приложение открывалось по адресу `http://IP_СЕРВЕРА:8000`, должны одновременно выполняться три условия:
 
-После открытия портов приложение будет доступно по адресу:
-
-```text
-http://IP_СЕРВЕРА:8000
-```
-
-#### Вариант A. `ufw`
+1. контейнер опубликован на `8000`;
+2. Linux firewall пропускает `8000/tcp`;
+3. cloud firewall или панель хостинга тоже пропускает `8000/tcp`.
 
 Если на сервере используется `ufw`:
 
@@ -137,8 +130,6 @@ http://IP_СЕРВЕРА:8000
 sudo ufw allow 8000/tcp
 sudo ufw status
 ```
-
-#### Вариант B. `firewalld`
 
 Если используется `firewalld`:
 
@@ -148,48 +139,32 @@ sudo firewall-cmd --reload
 sudo firewall-cmd --list-ports
 ```
 
-#### Вариант C. Облачный firewall
+Если сервер в облаке, откройте `TCP 8000` еще и в панели провайдера:
 
-Если сервер развернут в облаке, откройте порт еще и в панели провайдера:
+- `Yandex Cloud` → Security Groups
+- `AWS` → Security Groups
+- `Hetzner` → Firewall
+- `DigitalOcean` → Cloud Firewalls
+- `Vultr` → Firewall
 
-- `Yandex Cloud` — Security Groups
-- `AWS` — Security Groups
-- `Hetzner` — Firewall
-- `DigitalOcean` — Cloud Firewalls
-- `Vultr` — Firewall
+После этого адрес будет таким:
 
-Обычно нужно разрешить:
+```text
+http://IP_СЕРВЕРА:8000
+```
 
-- протокол `TCP`
-- порт `8000`
-- источник `0.0.0.0/0`, если нужен доступ из интернета
+### 6. Обратный прокси через Nginx
 
-### 6. Как настроить обратный прокси через Nginx
+Если не хотите открывать `8000` напрямую, используйте Nginx.
 
-Если не хотите открывать `8000` наружу, лучше использовать обратный прокси.
-
-Схема:
-
-- снаружи открыты только `80` и/или `443`
-- `Nginx` принимает запросы
-- `Nginx` проксирует их на `127.0.0.1:8000`
-
-#### Установка Nginx
+Установка:
 
 ```bash
 sudo apt update
 sudo apt install -y nginx
 ```
 
-#### Конфигурация Nginx
-
-Создайте файл:
-
-```bash
-sudo nano /etc/nginx/sites-available/transcriber
-```
-
-Вставьте:
+Конфиг `/etc/nginx/sites-available/transcriber`:
 
 ```nginx
 server {
@@ -209,9 +184,7 @@ server {
 }
 ```
 
-Замените `example.com` на ваш домен или IP-адрес сервера.
-
-Активируйте конфигурацию:
+Активация:
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/transcriber /etc/nginx/sites-enabled/transcriber
@@ -219,56 +192,27 @@ sudo nginx -t
 sudo systemctl restart nginx
 ```
 
-После этого приложение будет доступно через:
-
-```text
-http://example.com
-```
-
-#### Открытие портов для Nginx
-
-Если используется `ufw`:
-
-```bash
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw status
-```
-
 ### 7. HTTPS через Let's Encrypt
-
-Если у вас есть домен, лучше сразу включить HTTPS.
-
-Установите Certbot:
 
 ```bash
 sudo apt install -y certbot python3-certbot-nginx
-```
-
-Запустите выпуск сертификата:
-
-```bash
 sudo certbot --nginx -d example.com
 ```
 
-После этого Certbot сам обновит конфигурацию Nginx и включит HTTPS.
-
 ### 8. Обновление приложения
-
-Для обновления сервиса выполните:
 
 ```bash
 git pull
 docker compose up --build -d
 ```
 
-### 9. Просмотр логов
+### 9. Логи
 
 ```bash
 docker compose logs -f app
 ```
 
-### 10. Остановка сервиса
+### 10. Остановка
 
 ```bash
 docker compose down
