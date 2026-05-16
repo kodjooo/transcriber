@@ -31,9 +31,9 @@
 3. Сервис валидирует файл, сохраняет его в `uploads/` и создает `job_id`.
 4. Интерфейс вызывает `POST /transcribe/{job_id}`.
 5. Backend запускает фоновую задачу через `BackgroundTasks`.
-6. Для длинных файлов сервис режет аудио на чанки по `TRANSCRIPTION_CHUNK_MINUTES`.
+6. Для длинных файлов сервис режет аудио на чанки по `TRANSCRIPTION_CHUNK_MINUTES` с перекрытием `TRANSCRIPTION_CHUNK_OVERLAP_SECONDS`.
 7. Каждый чанк последовательно отправляется в OpenAI `audio/transcriptions`.
-8. Все части объединяются в один `.txt` в `results/`.
+8. Части объединяются в один `.txt` в `results/` с удалением дублей на стыках перекрытия.
 9. Интерфейс опрашивает `GET /status/{job_id}` до завершения.
 10. После завершения пользователь скачивает результат через `GET /download/{job_id}`.
 
@@ -58,6 +58,7 @@
 - `WHISPER_MODEL`
 - `FILE_TTL_HOURS`
 - `TRANSCRIPTION_CHUNK_MINUTES`
+- `TRANSCRIPTION_CHUNK_OVERLAP_SECONDS`
 
 ## OpenAI и прокси
 

@@ -12,6 +12,7 @@ def build_settings() -> Settings:
         WHISPER_MODEL="gpt-4o-transcribe",
         FILE_TTL_HOURS=24,
         TRANSCRIPTION_CHUNK_MINUTES=20,
+        TRANSCRIPTION_CHUNK_OVERLAP_SECONDS=10,
     )
     settings.openai_proxy_url = None
     settings.openai_proxy_username = None
@@ -39,3 +40,18 @@ def test_build_proxy_url_with_credentials(tmp_path):
     service = TranscriptionService(settings=settings, job_store=job_store)
 
     assert service._build_proxy_url() == "http://user:pass@proxy.example.com:8080"
+
+
+def test_merge_transcript_parts_removes_overlap(tmp_path):
+    settings = build_settings()
+    job_store = JobStore(tmp_path / "jobs")
+    service = TranscriptionService(settings=settings, job_store=job_store)
+
+    merged = service._merge_transcript_parts(
+        [
+            "Мы начинаем важный разговор о проекте",
+            "важный разговор о проекте и согласуем сроки",
+        ]
+    )
+
+    assert merged == "Мы начинаем важный разговор о проекте и согласуем сроки"

@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     whisper_model: str = Field(default="gpt-4o-transcribe", alias="WHISPER_MODEL")
     file_ttl_hours: int = Field(default=24, alias="FILE_TTL_HOURS")
     transcription_chunk_minutes: int = Field(default=20, alias="TRANSCRIPTION_CHUNK_MINUTES")
+    transcription_chunk_overlap_seconds: int = Field(default=10, alias="TRANSCRIPTION_CHUNK_OVERLAP_SECONDS")
 
     model_config = SettingsConfigDict(
         env_file=".env",

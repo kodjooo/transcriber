@@ -41,19 +41,33 @@ class TranscriptionService:
                 source_path=source_path,
                 output_dir=chunk_dir,
                 chunk_seconds=self.settings.transcription_chunk_seconds,
+                overlap_seconds=self.settings.transcription_chunk_overlap_seconds,
             )
             transcript_parts: list[str] = []
 
-            for chunk_path in chunk_paths:
+            for index, chunk_path in enumerate(chunk_paths, start=1):
                 with chunk_path.open("rb") as audio_file:
                     transcription = self.client.audio.transcriptions.create(
                         model=self.settings.whisper_model,
                         file=audio_file,
                         response_format="text",
                     )
-                transcript_parts.append(str(transcription).strip())
+                chunk_text = str(transcription).strip()
+                if not chunk_text:
+                    raise AudioChunkingError(
+                        f"Пустой результат транскрибации для чанка {index}. "
+                        "Остановлено, чтобы избежать потери слов."
+                    )
+                if len(chunk_text.split()) < 3:
+                    logger.warning(
+                        "Подозрительно короткий текст в чанке %s для задачи %s: %r",
+                        index,
+                        job_id,
+                        chunk_text,
+                    )
+                transcript_parts.append(chunk_text)
 
-            transcript_text = "\n\n".join(part for part in transcript_parts if part)
+            transcript_text = self._merge_transcript_parts(transcript_parts)
             transcript_path.write_text(transcript_text, encoding="utf-8")
 
             record.status = "completed"
@@ -126,3 +140,36 @@ class TranscriptionService:
             credentials = f"{credentials}:{password}"
 
         return f"{scheme}://{credentials}@{rest}"
+
+    def _merge_transcript_parts(self, transcript_parts: list[str]) -> str:
+        normalized_parts = [part.strip() for part in transcript_parts if part and part.strip()]
+        if not normalized_parts:
+            return ""
+
+        merged = normalized_parts[0]
+        for next_part in normalized_parts[1:]:
+            merged = self._append_part_with_overlap_dedup(merged, next_part)
+        return merged.strip()
+
+    def _append_part_with_overlap_dedup(self, current_text: str, next_text: str) -> str:
+        current_words = current_text.split()
+        next_words = next_text.split()
+        if not current_words:
+            return next_text
+        if not next_words:
+            return current_text
+
+        max_overlap_words = min(40, len(current_words), len(next_words))
+        overlap_size = 0
+        for size in range(max_overlap_words, 0, -1):
+            if current_words[-size:] == next_words[:size]:
+                overlap_size = size
+                break
+
+        if overlap_size == 0:
+            return f"{current_text}\n\n{next_text}"
+
+        suffix_words = next_words[overlap_size:]
+        if not suffix_words:
+            return current_text
+        return f"{current_text} {' '.join(suffix_words)}"
